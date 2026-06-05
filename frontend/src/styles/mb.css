@@ -41,7 +41,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); -webk
 .userchip:hover { background: var(--muted); }
 .userchip .av { width: 32px; height: 32px; border-radius: 8px; background: var(--oat-100); color: var(--oat-600); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
 .userchip .nm { font-size: 13px; font-weight: 500; }
-.userchip .sub { font-size: 11px; color: var(--muted-foreground); display: flex; align-items: center; gap: 5px; }
+.userchip .sub { font-size: 11px; color: var(--muted-foreground); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .userchip .sub .live { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
 
 /* ---------------- Main ---------------- */
