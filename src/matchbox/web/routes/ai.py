@@ -1,7 +1,7 @@
 """BYOK AI layer: voice-check, provider config, the secret key, and the
 localhost streaming proxy.
 
-The app holds no LLM client. The proxy forwards the user's prompt to the user's
+In Claude Code mode the app makes no LLM calls. In BYOK mode the proxy forwards the user's prompt to the user's
 provider with the user's key and terminates SSE locally -- the key never leaves
 the device and is never returned to the browser. `/api/voice-check` guards FORM
 ONLY (banned words/openers, em-dashes, contractions, word count); it does not
