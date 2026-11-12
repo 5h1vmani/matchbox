@@ -10,7 +10,8 @@
 > library, scans ATS boards for matching roles, and tailors a CV per job
 > with Claude Code as the reasoning engine. The AI can only select from
 > facts you confirmed: it cannot invent a word of your CV. Your data
-> stays on your laptop, and Matchbox holds no LLM credentials.
+> stays on your laptop. By default Matchbox holds no LLM credentials. If you
+> choose the in-app mode, it keeps your own API key in a local file.
 
 ![Today: the day's actions across your pipeline](docs/screenshots/today.png)
 
@@ -28,7 +29,8 @@ Two halves joined by a file-based handoff:
 
 * **The app** (this repo): SQLite, a FastAPI JSON API + React single-page UI,
   ATS pollers, deterministic scoring, HTML/weasyprint PDF rendering. Ships no
-  LLM credentials of its own.
+  LLM credentials. It holds one only if you add your own API key in Settings.
+  It contains a small LLM client (over `httpx`) that is used only in that mode.
 * **The brain**: parses your old CVs, extracts JD requirements, selects which
   verified bullets go on each CV and writes the tailored summary, polishes
   wording. Two ways to run it, same contracts and the same validation gates:
@@ -67,8 +69,10 @@ the Chromium PDF backend — `pip install "matchbox[chromium]"`, then
   Debian/Ubuntu (see the apt step in `.github/workflows/ci.yml`).
 * [Claude Code](https://claude.com/claude-code) installed and runnable
   from your terminal. Note: Claude Code requires a paid Anthropic plan or
-  API credits; it is the reasoning engine for parsing and tailoring. The
-  app itself never talks to an LLM API directly and holds no credentials.
+  API credits; it is the reasoning engine for parsing and tailoring. In this
+  mode the app holds no credentials and never calls an LLM API itself. In the
+  optional in-app mode, the app calls the Anthropic or OpenAI API with a key
+  you store locally.
 
 One-command setup (installs deps, builds the UI, then diagnoses your
 environment): `./scripts/setup.sh`. To check an existing install at any
@@ -231,8 +235,10 @@ repo never carries user data:
 
 Your documents, the DB, and every rendered PDF stay on your machine.
 The committed examples under `docs/examples/` use a fictional persona.
-Matchbox holds no LLM credentials; Claude Code runs under your own
-account.
+In Claude Code mode, Matchbox holds no LLM credentials and Claude Code runs
+under your own account. In the optional in-app mode, your API key is stored in
+a `0600` file under `people/<slug>/.secret` and is sent only to the provider
+you chose.
 
 ## Security
 
