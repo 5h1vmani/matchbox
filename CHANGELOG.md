@@ -8,7 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+* **Groundedness eval.** `matchbox.eval.groundedness` checks that a generated CV bullet cites only existing, verified facts, and that every number, percentage, money amount, year and capitalised proper noun in it appears in the cited facts. It is deterministic and needs no network or API key. The eval harness report now has a groundedness section, and `tests/test_groundedness.py` is a CI gate over planted ungrounded bullets in `corpus/baseline.json`.
 * **CI `security` job + pre-push hook.** A dedicated, unbypassable CI job runs gitleaks (full history) plus the existing PII and people-guard scripts on every push and PR. A matching `pre-push` hook (`.githooks/pre-push-guard.sh`) runs the same scans locally as a last gate before code leaves the machine. The two custom scripts are now reused verbatim across pre-commit, pre-push, and CI, so the rules never drift.
+
+### Fixed
+
+* README: it said the app never calls an LLM API and holds no credentials. In the optional in-app mode it calls the Anthropic or OpenAI API with a key stored locally in a `0600` file. The README now describes both modes.
 
 ### Changed
 

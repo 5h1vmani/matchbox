@@ -35,6 +35,13 @@ from typing import Any
 
 import numpy as np
 
+from matchbox.core.models import Bullet, Experience
+from matchbox.eval.groundedness import (
+    GeneratedBullet,
+    GroundednessResult,
+    check_bullet,
+    groundedness_rate,
+)
 from matchbox.eval.metrics import (
     keyword_recall,
     mrr,
@@ -101,10 +108,29 @@ class SelectionCase:
 
 
 @dataclass(slots=True)
+class GroundednessCase:
+    id: str
+    bullet: GeneratedBullet
+    expect_grounded: bool
+    # Tokens the metric must report for a failing bullet (empty when the
+    # failure is a fact-ID problem rather than an unsupported token).
+    expect_unsupported: list[str]
+    reason: str = ""
+
+
+@dataclass(slots=True)
+class GroundednessCorpus:
+    experiences: dict[int, Experience]
+    facts: dict[int, Bullet]
+    cases: list[GroundednessCase]
+
+
+@dataclass(slots=True)
 class Corpus:
     candidate: Candidate
     scoring_cases: list[ScoringCase]
     selection_cases: list[SelectionCase]
+    groundedness: GroundednessCorpus | None = None
 
 
 def _coerce_target(raw: dict[str, Any]) -> dict[str, list[str]]:
@@ -159,9 +185,61 @@ def load_corpus(path: Path | str = DEFAULT_CORPUS) -> Corpus:
             SelectionCase(id=str(c["id"]), requirements=reqs, expected_cover_bullets=expected)
         )
 
-    if not scoring_cases and not selection_cases:
-        raise ValueError("corpus has neither scoring_cases nor selection_cases")
-    return Corpus(candidate=candidate, scoring_cases=scoring_cases, selection_cases=selection_cases)
+    groundedness = _load_groundedness(data.get("groundedness"))
+    if not scoring_cases and not selection_cases and groundedness is None:
+        raise ValueError("corpus has no scoring_cases, selection_cases or groundedness cases")
+    return Corpus(
+        candidate=candidate,
+        scoring_cases=scoring_cases,
+        selection_cases=selection_cases,
+        groundedness=groundedness,
+    )
+
+
+def _load_groundedness(raw: Any) -> GroundednessCorpus | None:
+    if raw is None:
+        return None
+    experiences = {
+        int(e["id"]): Experience(
+            id=int(e["id"]),
+            company=str(e["company"]),
+            role=str(e.get("role", "")),
+            start_date=None,
+            end_date=None,
+            location=e.get("location"),
+            sort_order=0,
+        )
+        for e in raw.get("experiences", [])
+    }
+    facts = {
+        int(f["id"]): Bullet(
+            id=int(f["id"]),
+            experience_id=int(f["experience_id"]),
+            text=str(f["text"]),
+            has_metric=False,
+            facts_verified=bool(f["verified"]),
+            source_file=None,
+            created_at="",
+        )
+        for f in raw.get("facts", [])
+    }
+    cases = [
+        GroundednessCase(
+            id=str(c["id"]),
+            bullet=GeneratedBullet(
+                id=str(c["id"]),
+                text=str(c["text"]),
+                cited_fact_ids=[int(i) for i in c.get("cites", [])],
+            ),
+            expect_grounded=bool(c["grounded"]),
+            expect_unsupported=[str(t) for t in c.get("unsupported", [])],
+            reason=str(c.get("reason", "")),
+        )
+        for c in raw.get("cases", [])
+    ]
+    if not cases:
+        raise ValueError("'groundedness' has no cases")
+    return GroundednessCorpus(experiences=experiences, facts=facts, cases=cases)
 
 
 # ─── embedding helpers ────────────────────────────────────────────────
@@ -379,6 +457,49 @@ def select_corpus(
     return results, metrics
 
 
+# ─── groundedness evaluation ──────────────────────────────────────────
+
+
+@dataclass(slots=True)
+class GroundednessCaseResult:
+    case: GroundednessCase
+    result: GroundednessResult
+
+    @property
+    def as_expected(self) -> bool:
+        """True when the verdict, and for a planted failure the reported
+        unsupported tokens, match the corpus label."""
+        if self.result.grounded != self.case.expect_grounded:
+            return False
+        if self.case.expect_grounded:
+            return True
+        return sorted(self.result.unsupported_tokens) == sorted(self.case.expect_unsupported)
+
+
+def groundedness_corpus(
+    corpus: Corpus,
+) -> tuple[list[GroundednessCaseResult], dict[str, float]]:
+    """Check every labeled bullet. ``groundedness_mismatches`` is the gate:
+    it counts planted failures the metric missed (or mis-reported) plus grounded
+    bullets it rejected, and must be 0."""
+    g = corpus.groundedness
+    if g is None:
+        return [], {
+            "groundedness_cases": 0.0,
+            "groundedness_rate": 0.0,
+            "groundedness_mismatches": 0.0,
+        }
+    results = [
+        GroundednessCaseResult(c, check_bullet(c.bullet, g.facts, g.experiences)) for c in g.cases
+    ]
+    metrics = {
+        "groundedness_cases": float(len(results)),
+        "groundedness_rate": groundedness_rate([r.result for r in results]),
+        "groundedness_mismatches": float(sum(1 for r in results if not r.as_expected)),
+    }
+    return results, metrics
+
+
 def _mean(values: Any) -> float:
     vals = list(values)
     return sum(vals) / len(vals) if vals else 0.0
@@ -392,6 +513,7 @@ class EvalReport:
     metrics: dict[str, float]
     scored: list[ScoredCase] = field(default_factory=list)
     selection: list[SelectionCaseResult] = field(default_factory=list)
+    groundedness: list[GroundednessCaseResult] = field(default_factory=list)
 
 
 def run_eval(
@@ -422,8 +544,9 @@ def run_eval(
                 "mean_keyword_recall": 0.0,
             },
         )
-    metrics = {**scoring_metrics, **selection_metrics}
-    return EvalReport(metrics=metrics, scored=scored, selection=selection)
+    grounded, grounded_metrics = groundedness_corpus(corpus)
+    metrics = {**scoring_metrics, **selection_metrics, **grounded_metrics}
+    return EvalReport(metrics=metrics, scored=scored, selection=selection, groundedness=grounded)
 
 
 # ─── reporting ────────────────────────────────────────────────────────
@@ -435,6 +558,7 @@ _SELECTION_KEYS = (
     "mean_expected_bullets_selected",
     "mean_keyword_recall",
 )
+_GROUNDEDNESS_KEYS = ("groundedness_cases", "groundedness_rate", "groundedness_mismatches")
 
 
 def format_report(report: EvalReport, *, embedder_name: str) -> str:
@@ -461,6 +585,20 @@ def format_report(report: EvalReport, *, embedder_name: str) -> str:
             f"expected={sc.expected_bullets_selected_rate:.2f} "
             f"kw_recall={sc.keyword_recall:.2f}"
         )
+    if report.groundedness:
+        lines.append("")
+        lines.append("Groundedness (claims backed by cited verified facts)")
+        for key in _GROUNDEDNESS_KEYS:
+            lines.append(f"  {key:<32} {report.metrics.get(key, 0.0):.4f}")
+        for gc in report.groundedness:
+            verdict = "grounded" if gc.result.grounded else "UNGROUNDED"
+            flag = "" if gc.as_expected else "  MISMATCH"
+            detail = ""
+            if not gc.result.grounded:
+                detail = f"  {','.join(gc.result.reasons)}"
+                if gc.result.unsupported_tokens:
+                    detail += f" {gc.result.unsupported_tokens}"
+            lines.append(f"    {gc.case.id:<34} {verdict}{detail}{flag}")
     return "\n".join(lines)
 
 

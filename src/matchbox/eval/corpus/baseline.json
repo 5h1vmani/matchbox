@@ -181,5 +181,140 @@
         "1": [4]
       }
     }
-  ]
+  ],
+  "groundedness": {
+    "_comment": "Planted groundedness cases. Facts 1-3 are verified; fact 4 is not. Every ungrounded case fails for one different reason, named in 'reason'.",
+    "experiences": [
+      {
+        "id": 1,
+        "company": "Acme Robotics",
+        "role": "Senior Engineer",
+        "location": "Pune"
+      },
+      {
+        "id": 2,
+        "company": "Northwind Labs",
+        "role": "Engineer",
+        "location": "Bengaluru"
+      }
+    ],
+    "facts": [
+      {
+        "id": 1,
+        "experience_id": 1,
+        "verified": true,
+        "text": "Reduced warehouse picking errors by 58% across 3 sites using Python and Kubernetes in 2021."
+      },
+      {
+        "id": 2,
+        "experience_id": 1,
+        "verified": true,
+        "text": "Cut cloud spend by INR 1,000,000 a year by consolidating Postgres clusters."
+      },
+      {
+        "id": 3,
+        "experience_id": 2,
+        "verified": true,
+        "text": "Mentored 6 junior engineers and ran the 2022 onboarding programme."
+      },
+      {
+        "id": 4,
+        "experience_id": 2,
+        "verified": false,
+        "text": "Increased revenue by 35% in 2023."
+      }
+    ],
+    "cases": [
+      {
+        "id": "grounded-percent-word",
+        "text": "Reduced picking errors by 58 percent across 3 sites with PYTHON and kubernetes in 2021.",
+        "cites": [
+          1
+        ],
+        "grounded": true
+      },
+      {
+        "id": "grounded-money-scale",
+        "text": "Saved INR 1 million per year at Acme Robotics by consolidating Postgres clusters.",
+        "cites": [
+          2
+        ],
+        "grounded": true
+      },
+      {
+        "id": "grounded-two-facts",
+        "text": "Mentored 6 junior engineers at Northwind Labs during the 2022 onboarding, after cutting errors by 58% and spend by INR 1 million.",
+        "cites": [
+          3,
+          1,
+          2
+        ],
+        "grounded": true
+      },
+      {
+        "id": "ungrounded-invented-number",
+        "reason": "invented_number",
+        "text": "Reduced picking errors by 58% across 7 sites.",
+        "cites": [
+          1
+        ],
+        "grounded": false,
+        "unsupported": [
+          "7"
+        ]
+      },
+      {
+        "id": "ungrounded-unknown-fact-id",
+        "reason": "unknown_fact_id",
+        "text": "Reduced picking errors by 58% across 3 sites.",
+        "cites": [
+          99
+        ],
+        "grounded": false,
+        "unsupported": []
+      },
+      {
+        "id": "ungrounded-unverified-fact",
+        "reason": "unverified_fact",
+        "text": "Increased revenue by 35% in 2023.",
+        "cites": [
+          4
+        ],
+        "grounded": false,
+        "unsupported": []
+      },
+      {
+        "id": "ungrounded-invented-company",
+        "reason": "invented_company",
+        "text": "Cut cloud spend by INR 1 million at Globex Industries.",
+        "cites": [
+          2
+        ],
+        "grounded": false,
+        "unsupported": [
+          "Globex Industries"
+        ]
+      },
+      {
+        "id": "ungrounded-changed-percentage",
+        "reason": "changed_percentage",
+        "text": "Reduced picking errors by 62% across 3 sites.",
+        "cites": [
+          1
+        ],
+        "grounded": false,
+        "unsupported": [
+          "62%"
+        ]
+      },
+      {
+        "id": "ungrounded-no-citation",
+        "reason": "no_citation",
+        "text": "Reduced picking errors across 3 sites.",
+        "cites": [],
+        "grounded": false,
+        "unsupported": []
+      }
+    ]
+  }
 }
