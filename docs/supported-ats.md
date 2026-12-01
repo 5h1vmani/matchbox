@@ -63,6 +63,12 @@ seconds plus up to 1.5 seconds of random jitter between requests, stops
 after 40 requests, and raises `PollerBlocked` at the first 429 or 403. The
 caller must stop that host for the run and must not retry in a loop.
 
+Workday tenants sit behind Cloudflare. On 1 December 2026 a Python
+`httpx` client (HTTP/1.1 and HTTP/2) received HTTP 429 with a Cloudflare
+challenge page on the first request to a tenant, while `curl` received
+HTTP 200 from the same URL a minute earlier. The poller treats this as a
+block and stops. If that happens to you, do not try to get around it.
+
 `poll_workday` is a library function. It is not in `POLLERS`, because the
 `ats_source` table does not accept the `workday` type yet and the generic
 runner cannot pass a search text. Add a migration before adding it to the
