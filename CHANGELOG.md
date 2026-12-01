@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+* **Workday poller.** `poll_workday` reads a Workday career site through its public JSON endpoint, with a server-side search text, a location filter and a detail request for the description. It waits 3 seconds plus jitter between requests, caps the request count, and raises `PollerBlocked` at the first HTTP 429 or 403. It is a library function and is not in `POLLERS` yet. See `docs/supported-ats.md`.
 * **Groundedness eval.** `matchbox.eval.groundedness` checks that a generated CV bullet cites only existing, verified facts, and that every number, percentage, money amount, year and capitalised proper noun in it appears in the cited facts. It is deterministic and needs no network or API key. The eval harness report now has a groundedness section, and `tests/test_groundedness.py` is a CI gate over planted ungrounded bullets in `corpus/baseline.json`.
 * **CI `security` job + pre-push hook.** A dedicated, unbypassable CI job runs gitleaks (full history) plus the existing PII and people-guard scripts on every push and PR. A matching `pre-push` hook (`.githooks/pre-push-guard.sh`) runs the same scans locally as a last gate before code leaves the machine. The two custom scripts are now reused verbatim across pre-commit, pre-push, and CI, so the rules never drift.
 

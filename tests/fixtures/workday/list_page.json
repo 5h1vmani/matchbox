@@ -1,0 +1,49 @@
+{
+ "total": 3,
+ "jobPostings": [
+  {
+   "title": "Key Account Manager",
+   "externalPath": "/job/Indonesia-Jakarta/Key-Manager_R-2",
+   "timeType": "Full time",
+   "locationsText": "Indonesia - Jakarta",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "R-265286"
+   ]
+  },
+  {
+   "title": "Risk Assessment Lead",
+   "externalPath": "/job/India-Mumbai/Risk-Lead_R-1",
+   "timeType": "Full time",
+   "locationsText": "India \u2013 Mumbai Commerz",
+   "postedOn": "Posted 3 Days Ago",
+   "bulletFields": [
+    "R-265204"
+   ]
+  },
+  {
+   "title": "Director, Operations IT - AI Engineering",
+   "externalPath": "/job/Spain-Barcelona/Director_R-3",
+   "timeType": "Full time",
+   "locationsText": "Spain - Barcelona",
+   "postedOn": "Posted 20 Days Ago",
+   "bulletFields": [
+    "R-261456"
+   ]
+  }
+ ],
+ "facets": [
+  {
+   "facetParameter": "timeType",
+   "descriptor": "Full/Part-time",
+   "values": [
+    {
+     "descriptor": "Full time",
+     "id": "00000000000000000000000000000004",
+     "count": 3
+    }
+   ]
+  }
+ ],
+ "userAuthenticated": false
+}
