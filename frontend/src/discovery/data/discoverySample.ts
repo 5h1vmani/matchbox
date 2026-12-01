@@ -61,6 +61,7 @@ function r(
     mono: m(company),
     jd: JD[company] || JD._default,
     decision: null, // null | 'tracked' | 'dismissed' | 'tailoring'
+    shortlisted: false,
   };
 }
 

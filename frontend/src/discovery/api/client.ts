@@ -54,3 +54,15 @@ export const decide = (id: string, decision: DecisionInput) =>
 
 export const batchDecide = (ids: string[], decision: DecisionInput) =>
   postJSON("/api/discovery/batch", { ids, decision });
+
+/** Toggle shortlist flag; resolves to the updated Role (or a stub on failure). */
+export const setShortlist = async (id: string, on: boolean): Promise<Role> => {
+  try {
+    const r = await fetch("/api/discovery/shortlist", {
+      method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ id, on }),
+    });
+    if (r.ok) return (await r.json()) as Role;
+  } catch { /* fall through */ }
+  // Return a minimal stub so callers can reconcile without crashing.
+  return { id, on } as unknown as Role;
+};

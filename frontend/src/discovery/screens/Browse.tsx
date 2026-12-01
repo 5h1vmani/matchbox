@@ -22,9 +22,10 @@ interface TileProps {
   onToggleSel: (id: string) => void;
   onOpen: (role: Role) => void;
   onDecide: (role: Role, decision: DecisionInput) => void;
+  onToggleShortlist: (id: string) => void;
 }
 
-function RoleTile({ role, selected, onToggleSel, onOpen, onDecide }: TileProps) {
+function RoleTile({ role, selected, onToggleSel, onOpen, onDecide, onToggleShortlist }: TileProps) {
   const dimmed = role.eligibility.status === "ineligible" || role.freshness === "closed";
   return (
     <div className={dcx("rtile", selected && "sel", dimmed && "dimmed")} onClick={() => onOpen(role)}>
@@ -48,6 +49,11 @@ function RoleTile({ role, selected, onToggleSel, onOpen, onDecide }: TileProps) 
         <span className="sp" />
         <Freshness role={role} />
         <div className="rtile__acts" onClick={(e) => e.stopPropagation()}>
+          <button className={dcx("iconbtn", role.shortlisted && "on")}
+            title={role.shortlisted ? "Remove from shortlist" : "Add to shortlist"}
+            onClick={(e) => { e.stopPropagation(); onToggleShortlist(role.id); }}>
+            <Icon name={role.shortlisted ? "bookmark" : "bookmark-plus"} size={16} />
+          </button>
           {!dimmed && <button className="iconbtn" title="Tailor CV" onClick={() => onDecide(role, "tailoring")}><Icon name="sparkles" size={16} /></button>}
           {!dimmed && <button className="iconbtn" title="Track" onClick={() => onDecide(role, "tracked")}><Icon name="bookmark-plus" size={16} /></button>}
         </div>
@@ -93,10 +99,11 @@ interface BrowseProps {
   onOpen: (role: Role) => void;
   onDecide: (role: Role, decision: DecisionInput) => void;
   onBatch: (decision: DecisionInput) => void;
+  onToggleShortlist: (id: string) => void;
   loading?: boolean;
 }
 
-export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, onBatch, loading }: BrowseProps) {
+export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, onBatch, onToggleShortlist, loading }: BrowseProps) {
   const saved = useRef(loadBrowseState()).current;
   const [q, setQ] = useState<string>((saved.q as string) ?? "");
   const [eligibleOnly, setEligibleOnly] = useState<boolean>((saved.eligibleOnly as boolean) ?? true);
@@ -106,18 +113,19 @@ export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, 
   const [sort, setSort] = useState<string>((saved.sort as string) ?? "fit");
   const [indiaOnly, setIndiaOnly] = useState<boolean>(indiaDefault);
   const [manualOnly, setManualOnly] = useState<boolean>((saved.manualOnly as boolean) ?? false);
+  const [shortlistOnly, setShortlistOnly] = useState<boolean>((saved.shortlistOnly as boolean) ?? false);
   const [visible, setVisible] = useState(PAGE);
 
   // Persist the transient filters (session) and the India preference (localStorage,
   // shared with Today's roles so the two screens stay in sync).
   useEffect(() => {
-    try { sessionStorage.setItem(SKEY, JSON.stringify({ q, eligibleOnly, fresh, fit, remoteOnly, sort, manualOnly })); } catch { /* ignore */ }
-  }, [q, eligibleOnly, fresh, fit, remoteOnly, sort, manualOnly]);
+    try { sessionStorage.setItem(SKEY, JSON.stringify({ q, eligibleOnly, fresh, fit, remoteOnly, sort, manualOnly, shortlistOnly })); } catch { /* ignore */ }
+  }, [q, eligibleOnly, fresh, fit, remoteOnly, sort, manualOnly, shortlistOnly]);
   useEffect(() => {
     try { localStorage.setItem(INDIA_KEY, indiaOnly ? "1" : "0"); } catch { /* ignore */ }
   }, [indiaOnly]);
   // A changed filter/search resets paging back to the top.
-  useEffect(() => { setVisible(PAGE); }, [q, eligibleOnly, fresh, fit, remoteOnly, sort, indiaOnly, manualOnly]);
+  useEffect(() => { setVisible(PAGE); }, [q, eligibleOnly, fresh, fit, remoteOnly, sort, indiaOnly, manualOnly, shortlistOnly]);
 
   const terms = useMemo(() => q.toLowerCase().split(/\s+/).filter(Boolean), [q]);
 
@@ -129,6 +137,7 @@ export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, 
       // A role you added by hand is exempt from the India filter -- you vouched for it.
       if (indiaOnly && r.indiaEligible === false && !r.manual) return false;
       if (manualOnly && !r.manual) return false;
+      if (shortlistOnly && !r.shortlisted) return false;
       if (remoteOnly && !r.remote) return false;
       if (fit !== "all" && r.fit.level !== fit) return false;
       if (fresh === "new" && r.postedDaysAgo > 7) return false;
@@ -156,12 +165,12 @@ export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, 
       return FITRANK[a.fit.level] - FITRANK[b.fit.level];
     });
     return out;
-  }, [roles, eligibleOnly, fresh, fit, remoteOnly, indiaOnly, manualOnly, sort, terms]);
+  }, [roles, eligibleOnly, fresh, fit, remoteOnly, indiaOnly, manualOnly, shortlistOnly, sort, terms]);
 
   const shown = list.slice(0, visible);
-  const anyActive = !!q || fit !== "all" || fresh !== "all" || !eligibleOnly || remoteOnly || !indiaOnly || manualOnly || sort !== "fit";
+  const anyActive = !!q || fit !== "all" || fresh !== "all" || !eligibleOnly || remoteOnly || !indiaOnly || manualOnly || shortlistOnly || sort !== "fit";
   const clearAll = () => {
-    setQ(""); setFit("all"); setFresh("all"); setEligibleOnly(true); setRemoteOnly(false); setIndiaOnly(true); setManualOnly(false); setSort("fit");
+    setQ(""); setFit("all"); setFresh("all"); setEligibleOnly(true); setRemoteOnly(false); setIndiaOnly(true); setManualOnly(false); setShortlistOnly(false); setSort("fit");
   };
 
   return (
@@ -229,6 +238,10 @@ export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, 
           title="Only roles you added by hand">
           <Icon name={manualOnly ? "check" : "circle"} size={13} /> Added by me
         </button>
+        <button className={dcx("fchip", "toggle", shortlistOnly && "active")} onClick={() => setShortlistOnly((v) => !v)}
+          title="Only roles you have shortlisted">
+          <Icon name={shortlistOnly ? "check" : "circle"} size={13} /> Shortlist
+        </button>
         {anyActive && (
           <>
             <span className="fsep" />
@@ -258,7 +271,8 @@ export function Browse({ roles, sel, onToggleSel, onClearSel, onOpen, onDecide, 
           <div className="rgrid">
             {shown.map((role) => (
               <RoleTile key={role.id} role={role} selected={sel.has(role.id)}
-                onToggleSel={onToggleSel} onOpen={onOpen} onDecide={onDecide} />
+                onToggleSel={onToggleSel} onOpen={onOpen} onDecide={onDecide}
+                onToggleShortlist={onToggleShortlist} />
             ))}
           </div>
           {list.length > visible && (

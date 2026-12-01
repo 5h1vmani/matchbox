@@ -13,6 +13,8 @@ export interface DiscoveryStore {
   decide: (ids: string[], decision: DecisionInput) => () => void;
   /** Stop watching a company (removes the tile from the in-memory watchlist). */
   unwatch: (company: string) => void;
+  /** Toggle the shortlist flag on a role (in-memory only, no API). */
+  toggleShortlist: (id: string) => void;
 }
 
 export function useDiscoveryMemory(): DiscoveryStore {
@@ -44,5 +46,9 @@ export function useDiscoveryMemory(): DiscoveryStore {
     setWatch((w) => w.filter((x) => x.company !== company));
   }, []);
 
-  return useMemo(() => ({ roles, watch, decide, unwatch }), [roles, watch, decide, unwatch]);
+  const toggleShortlist = useCallback((id: string) => {
+    setRoles((list) => list.map((r) => r.id === id ? { ...r, shortlisted: !r.shortlisted } : r));
+  }, []);
+
+  return useMemo(() => ({ roles, watch, decide, unwatch, toggleShortlist }), [roles, watch, decide, unwatch, toggleShortlist]);
 }

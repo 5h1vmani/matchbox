@@ -259,6 +259,10 @@ export function Shell() {
     if (USE_SAMPLE) return { undo: mem.decide(ids, decision) };
     return live.decide(ids, decision);
   }, [live, mem]);
+  const toggleShortlist = useCallback((id: string) => {
+    if (USE_SAMPLE) mem.toggleShortlist(id);
+    else live.toggleShortlist(id);
+  }, [live, mem]);
 
   const [profile, setProfile] = useState<ProfileInfo>({ name: "", initials: "", slug: "" });
   const [users, setUsers] = useState<UserInfo[]>([]);
@@ -473,7 +477,7 @@ export function Shell() {
 
   let screen: ReactNode;
   if (nav === "review") screen = <Review roles={reviewRoles} loading={rolesLoading} onDecide={onDecide} onOpenJD={(r) => setJd(r.id)} onGoBrowse={() => setNav("browse")} />;
-  else if (nav === "browse") screen = <Browse roles={roles} loading={rolesLoading} sel={sel} onToggleSel={toggleSel} onClearSel={clearSel} onOpen={(r) => setJd(r.id)} onDecide={onDecide} onBatch={onBatch} />;
+  else if (nav === "browse") screen = <Browse roles={roles} loading={rolesLoading} sel={sel} onToggleSel={toggleSel} onClearSel={clearSel} onOpen={(r) => setJd(r.id)} onDecide={onDecide} onBatch={onBatch} onToggleShortlist={toggleShortlist} />;
   else if (nav === "watchlist") screen = <Watchlist watch={watch} flash={flash} onUnwatch={unwatch} />;
   else if (nav === "insights") screen = <Insights apps={apps} dir={DIR} />;
   else if (nav === "workspace") screen = <Workspace flash={flash} />;

@@ -48,6 +48,9 @@ export interface Role {
   /** A role you added by hand (Sources → Add a role) rather than one discovery
       found. Drives the "Added by me" filter; also exempt from the India filter. */
   manual?: boolean;
+  /** Hand-picked for closer attention. Drives the "Shortlist" filter chip in
+      Browse so the user can surface their picks from 700+ roles at a glance. */
+  shortlisted: boolean;
   coverage: Coverage | null;
   freshness: Freshness;
   closingInDays: number | null;

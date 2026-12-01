@@ -35,6 +35,11 @@ class WatchlistBody(BaseModel):
     company: str
 
 
+class ShortlistBody(BaseModel):
+    id: str
+    on: bool
+
+
 def _job_id(raw: str) -> int:
     try:
         return int(raw)
@@ -74,6 +79,16 @@ def unwatch(body: WatchlistBody, conn: ConnDep) -> list[dict[str, Any]]:
 
 
 # ── decisions ──────────────────────────────────────────────────────────────────
+
+
+@router.post("/shortlist")
+def shortlist(body: ShortlistBody, conn: ConnDep) -> dict[str, Any]:
+    job_id = _job_id(body.id)
+    repo.set_shortlist(conn, job_id, body.on)
+    role = repo.load_one(conn, job_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="no such role")
+    return role
 
 
 @router.post("/decide")

@@ -23,6 +23,8 @@ export interface LiveDiscoveryStore {
   decide: (ids: string[], decision: DecisionInput) => LiveDecisionResult;
   /** Stop watching a company. Optimistic; reconciles with the server list. */
   unwatch: (company: string) => void;
+  /** Toggle the shortlist flag on a role. Optimistic; reconciles with the server. */
+  toggleShortlist: (id: string) => void;
 }
 
 export function useDiscovery(): LiveDiscoveryStore {
@@ -101,5 +103,17 @@ export function useDiscovery(): LiveDiscoveryStore {
     void api.unwatch(company).then((list) => { if (list) setWatch(list); });
   }, []);
 
-  return useMemo(() => ({ roles, watch, loading, decide, unwatch }), [roles, watch, loading, decide, unwatch]);
+  const toggleShortlist = useCallback((id: string) => {
+    let next = false;
+    setRoles((list) => list.map((r) => {
+      if (r.id !== id) return r;
+      next = !r.shortlisted;
+      return { ...r, shortlisted: next };
+    }));
+    void api.setShortlist(id, next).then((updated) => {
+      if (updated && updated.id) reconcile([updated]);
+    });
+  }, [reconcile]);
+
+  return useMemo(() => ({ roles, watch, loading, decide, unwatch, toggleShortlist }), [roles, watch, loading, decide, unwatch, toggleShortlist]);
 }

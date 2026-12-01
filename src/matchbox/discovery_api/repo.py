@@ -32,6 +32,7 @@ _ROLE_SELECT = """
          j.country, j.remote, j.discovery_decision, j.skipped_on, j.freshness, j.closes_at,
          j.sponsorship, j.citizenship_required, j.clearance_required, j.remote_scope,
          j.salary_min, j.salary_max, j.salary_currency, j.salary_period,
+         j.shortlisted,
          s.ats_type AS ats_type
     FROM job j
     LEFT JOIN ats_source s ON s.id = j.source
@@ -112,6 +113,7 @@ def serialize(
         "mono": mono_for(row["company"]),
         "jd": jd,
         "decision": row["discovery_decision"],
+        "shortlisted": bool(row["shortlisted"]),
     }
 
 
@@ -235,6 +237,11 @@ def job_facts(conn: sqlite3.Connection, job_id: int) -> sqlite3.Row | None:
 def set_decision(conn: sqlite3.Connection, job_id: int, decision: str | None) -> None:
     with transaction(conn):
         conn.execute("UPDATE job SET discovery_decision = ? WHERE id = ?", (decision, job_id))
+
+
+def set_shortlist(conn: sqlite3.Connection, job_id: int, on: bool) -> None:
+    with transaction(conn):
+        conn.execute("UPDATE job SET shortlisted = ? WHERE id = ?", (1 if on else 0, job_id))
 
 
 def set_skipped(conn: sqlite3.Connection, job_id: int, when: str) -> None:
