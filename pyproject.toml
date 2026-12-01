@@ -65,7 +65,7 @@ dev = [
 ]
 # Cross-platform PDF rendering without system libraries (Windows-friendly). With
 # this extra: `playwright install chromium`, then MATCHBOX_PDF_BACKEND=chromium.
-chromium = ["playwright>=1.40"]
+chromium = ["playwright>=1.65.2"]
 
 [project.scripts]
 matchbox = "matchbox.cli:app"
