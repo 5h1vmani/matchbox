@@ -59,7 +59,7 @@ dev = [
     # versions. CI installs from here, so an unpinned floor let CI drift past
     # the pre-commit-pinned ruff and fail `ruff format --check`/`ruff check`.
     # Keep this in lockstep with .pre-commit-config.yaml's ruff-pre-commit rev.
-    "ruff==0.16.6",
+    "ruff==0.17.6",
     "httpx>=0.28.1",  # also used by FastAPI TestClient
     "types-jsonschema>=4.22",
 ]
