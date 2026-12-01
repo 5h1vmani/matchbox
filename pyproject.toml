@@ -25,16 +25,16 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.7",
     "httpx>=0.28.1",
-    "python-dotenv>=1.0",
+    "python-dotenv>=1.2.2",
     "jinja2>=3.1",
-    "fastapi>=0.115",
+    "fastapi>=0.137.0",
     "uvicorn[standard]>=0.49.0",
-    "python-multipart>=0.0.12",
+    "python-multipart>=0.0.32",
     "jsonschema>=4.22",
     "watchfiles>=0.22",
     "fastembed>=0.8.0",
     "rank-bm25>=0.2.2",
-    "pypdf>=4.2",
+    "pypdf>=6.13.2",
     # PDF rendering for tailored CVs / cover letters (render_html.py). Lazy-
     # imported, but a hard runtime dep — was previously undeclared, so a fresh
     # install (and CI) had no weasyprint and every render path/test broke.
@@ -59,7 +59,7 @@ dev = [
     # versions. CI installs from here, so an unpinned floor let CI drift past
     # the pre-commit-pinned ruff and fail `ruff format --check`/`ruff check`.
     # Keep this in lockstep with .pre-commit-config.yaml's ruff-pre-commit rev.
-    "ruff==0.15.16",
+    "ruff==0.16.6",
     "httpx>=0.28.1",  # also used by FastAPI TestClient
     "types-jsonschema>=4.22",
 ]
