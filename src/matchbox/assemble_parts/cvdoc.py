@@ -184,6 +184,34 @@ def _jd_matched_skills(conn: sqlite3.Connection, jd_text: str) -> tuple[list[dic
     return skills, summary_line
 
 
+def _jd_matched_projects(
+    conn: sqlite3.Connection, jd_text: str, cap: int = 4
+) -> list[dict[str, Any]]:
+    """Return verified public projects ordered by JD relevance, capped at *cap*.
+
+    Relevance is the count of name+text tokens that appear in the lowercased
+    JD text.  Ties are broken by ascending id (stable, deterministic).  Only
+    projects with ``facts_verified=1`` and a non-empty URL are considered —
+    mirrors the verified-only guarantee of bullet selection; never fabricates.
+    """
+    rows = conn.execute(
+        "SELECT id, name, text, url FROM project"
+        " WHERE facts_verified=1 AND url IS NOT NULL AND url<>''"
+        " ORDER BY id"
+    ).fetchall()
+    if not rows:
+        return []
+
+    jd_lower = jd_text.lower()
+
+    def _score(row: Any) -> int:
+        tokens = re.split(r"\W+", ((row["name"] or "") + " " + (row["text"] or "")).lower())
+        return sum(1 for t in tokens if t and t in jd_lower)
+
+    ranked = sorted(rows, key=lambda r: (-_score(r), r["id"]))
+    return [{"name": r["name"], "text": r["text"], "url": r["url"]} for r in ranked[:cap]]
+
+
 def _build_cv_json(
     *,
     profile: dict[str, Any],
@@ -257,6 +285,16 @@ def _build_cv_json(
         for r in degree_rows
     ]
 
+    # Projects: explicit brain selection wins; when none provided and jd_text is
+    # available, auto-select verified public projects by JD relevance (mirrors the
+    # _jd_matched_skills pattern). Falls back to [] when jd_text is absent.
+    if projects:
+        resolved_projects: list[dict[str, Any]] = projects
+    elif jd_text:
+        resolved_projects = _jd_matched_projects(conn, jd_text)
+    else:
+        resolved_projects = []
+
     cv_dict = {
         "schema_version": 1,
         "profile": {
@@ -266,7 +304,7 @@ def _build_cv_json(
         },
         "summary": summary_text,
         "experiences": work,
-        "projects": projects or [],
+        "projects": resolved_projects,
         "skills": skills,
         "education": education,
     }

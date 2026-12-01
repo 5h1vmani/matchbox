@@ -6,7 +6,7 @@ pure Python, no browser. pdftotext reads the output in correct reading order.
 
 Design system (matches the Pinaka LSAT marketing pages): IBM Plex Sans for
 headings + body, IBM Plex Mono for section eyebrows / dates / labels, a zinc
-grey scale (heading #09090b, body #27272a, muted #52525b) with 1px hairline
+grey scale (heading #09090b, body #27272a, muted #232326) with 1px hairline
 rules. Body and muted text both clear WCAG AAA (>=7:1) on white. ATS-safe:
 single column, standard section headings, real selectable text, no layout tables.
 
@@ -378,27 +378,67 @@ _COVER_CSS = """\
 @page {{ size:A4; margin:20mm 20mm 20mm 20mm; }}
 html, body {{
   font-family:'IBM Plex Sans', system-ui, sans-serif; font-size:12.5px; line-height:1.6;
-  color:#3f3f46; background:#ffffff; -webkit-font-smoothing:antialiased;
+  color:#18181b; background:#ffffff; -webkit-font-smoothing:antialiased;
 }}
 .page {{ max-width:100%; }}
 .sender-name {{ font-weight:600; font-size:18px; letter-spacing:-0.01em; color:#09090b; margin-bottom:3px; }}
 .sender-contact {{
-  font-family:'IBM Plex Mono'; font-size:10px; color:#696970; margin-bottom:16px;
+  font-family:'IBM Plex Mono'; font-size:10px; color:#232326; margin-bottom:16px;
   border-bottom:1px solid #e4e4e7; padding-bottom:14px;
 }}
 .sender-contact .sep {{ color:#d4d4d8; margin:0 6px; }}
-.cover-date {{ font-family:'IBM Plex Mono'; font-size:10px; color:#696970; margin-bottom:14px; }}
+.cover-date {{ font-family:'IBM Plex Mono'; font-size:10px; color:#232326; margin-bottom:14px; }}
 .recipient {{ margin-bottom:14px; }}
-.recipient p {{ font-size:12.5px; color:#3f3f46; line-height:1.5; }}
-.salutation {{ margin-bottom:12px; font-size:12.5px; color:#3f3f46; }}
-.body p {{ font-size:12.5px; color:#3f3f46; line-height:1.65; margin-bottom:12px; text-align:left; }}
+.recipient p {{ font-size:12.5px; color:#18181b; line-height:1.5; }}
+.salutation {{ margin-bottom:12px; font-size:12.5px; color:#18181b; }}
+.body p {{ font-size:12.5px; color:#18181b; line-height:1.65; margin-bottom:12px; text-align:left; }}
 .closing {{ margin-top:16px; }}
-.closing .closing-line {{ font-size:12.5px; color:#3f3f46; margin-bottom:20px; }}
+.closing .closing-line {{ font-size:12.5px; color:#18181b; margin-bottom:20px; }}
 .closing .sig-name {{ font-weight:600; font-size:13px; color:#09090b; }}
 @media print {{
   html, body {{ background:#ffffff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }}
 }}
 """
+
+
+_SALUTATION_RE = re.compile(r"^\s*(dear|hi|hello)\b[^\n]*", re.IGNORECASE)
+_CLOSING_WORDS_RE = re.compile(
+    r"^(sincerely|regards|best|warm regards|thanks|thank you|yours)\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_letter_chrome(body: str, name: str) -> str:
+    """Strip salutation and sign-off chrome the template already injects.
+
+    (a) Strip a leading salutation line matching ``^(dear|hi|hello)\\b``
+        (case-insensitive).
+    (b) From the end, drop blank lines, any line that is or contains the
+        candidate name, and any line beginning with a closing word
+        (sincerely, regards, best, warm regards, thanks, thank you, yours).
+
+    A body that contains none of these passes through unchanged.
+    """
+    lines = body.splitlines()
+
+    # (a) Leading salutation.
+    if lines and _SALUTATION_RE.match(lines[0]):
+        lines = lines[1:]
+
+    # (b) Trailing sign-off: work backwards from the end.
+    name_lower = name.strip().lower()
+    while lines:
+        last = lines[-1].strip()
+        if not last or name_lower and name_lower in last.lower() or _CLOSING_WORDS_RE.match(last):
+            lines.pop()
+        elif "@" in last or re.search(
+            r"https?://|www\.|linkedin\.com|github\.com|\+?\d[\d ()\-]{6,}", last, re.I
+        ):
+            lines.pop()  # trailing contact line (email / URL / phone) is sign-off chrome
+        else:
+            break
+
+    return "\n".join(lines)
 
 
 def cover_data_to_html(
@@ -451,6 +491,10 @@ def cover_data_to_html(
         if profile.get("salutation")
         else ""
     )
+
+    # Strip brain-supplied salutation / sign-off chrome before splitting so the
+    # template's injected salutation, closing, and sig-name render exactly once.
+    body_text = _strip_letter_chrome(body_text, profile.get("candidate_name", ""))
 
     # Split body on blank lines → paragraphs
     paragraphs = [p.strip() for p in body_text.split("\n\n") if p.strip()]
