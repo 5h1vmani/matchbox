@@ -18,6 +18,7 @@ _ATS_LABEL = {
     "personio": "Personio",
     "breezy": "Breezy",
     "jazzhr": "JazzHR",
+    "workday": "Workday",
 }
 
 

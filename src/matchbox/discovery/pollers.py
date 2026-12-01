@@ -11,12 +11,17 @@ person to verify when a vendor changes them.
 
 from __future__ import annotations
 
+import random
+import re
+import time
+from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 from matchbox.core.text import strip_html
-from matchbox.discovery.base import AtsType, JobRecord, PollerError
+from matchbox.discovery.base import AtsType, JobRecord, PollerBlocked, PollerError
 
 TIMEOUT = httpx.Timeout(15.0, connect=5.0)
 USER_AGENT = "Matchbox/0.3 (https://github.com/5h1vmani/matchbox)"
@@ -281,6 +286,185 @@ def poll_recruitee(slug: str, company: str, client: httpx.Client) -> list[JobRec
             )
         )
     return out
+
+
+# ─── Workday ──────────────────────────────────────────────────────────
+# List:   POST https://{tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs
+#         body {"appliedFacets": {}, "limit": 20, "offset": 0, "searchText": "..."}
+# Detail: GET  https://{tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}{externalPath}
+# Public, no auth. The list holds no description, so each kept job costs one
+# detail request. The server caps `limit` at 20. Workday rate-limits fast
+# callers (HTTP 429), so this poller waits between requests, caps the total
+# request count, and raises PollerBlocked on the first 429 or 403.
+#
+# Slug format: "{tenant}.wd{N}/{site}", for example "astrazeneca.wd3/Careers".
+# It is not registered in POLLERS: the ats_source table does not accept
+# "workday" yet, and the slug needs a search text that the generic runner
+# cannot pass.
+
+WORKDAY_PAGE = 20
+WORKDAY_PAUSE = 3.0  # seconds between requests to one host
+WORKDAY_JITTER = 1.5  # random seconds added to the pause
+WORKDAY_MAX_REQUESTS = 40  # list and detail requests per poll_workday call
+
+_WORKDAY_HOST_RE = re.compile(r"^([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com$", re.IGNORECASE)
+_LOCALE_RE = re.compile(r"^[a-z]{2}-[A-Z]{2}$")
+
+
+def workday_slug_from_url(url: str) -> str:
+    """Turn a careers URL such as https://gsk.wd5.myworkdayjobs.com/en-US/GSKCareers
+    into the slug "gsk.wd5/GSKCareers". Raises ValueError for any other URL."""
+    parsed = urlparse(url.strip())
+    m = _WORKDAY_HOST_RE.match(parsed.netloc)
+    if not m:
+        raise ValueError(f"not a Workday careers URL: {url!r}")
+    parts = [p for p in parsed.path.split("/") if p]
+    if parts and _LOCALE_RE.match(parts[0]):
+        parts = parts[1:]
+    if not parts:
+        raise ValueError(f"no site name in Workday URL: {url!r}")
+    return f"{m.group(1).lower()}.{m.group(2).lower()}/{parts[0]}"
+
+
+def _workday_parts(slug: str) -> tuple[str, str, str]:
+    try:
+        host_part, site = slug.split("/", 1)
+        tenant, wd = host_part.split(".", 1)
+    except ValueError as e:
+        raise PollerError("workday", slug, 'slug must look like "tenant.wd3/Site"') from e
+    if not tenant or not re.fullmatch(r"wd\d+", wd) or not site:
+        raise PollerError("workday", slug, 'slug must look like "tenant.wd3/Site"')
+    return tenant, wd, site
+
+
+class _WorkdayBudget(Exception):
+    """Internal: the per-call request budget is spent."""
+
+
+def poll_workday(
+    slug: str,
+    company: str,
+    client: httpx.Client,
+    *,
+    search_text: str = "",
+    location_contains: str | None = None,
+    include: Callable[[str, str], bool] | None = None,
+    max_jobs: int = 60,
+    max_requests: int = WORKDAY_MAX_REQUESTS,
+    pause: float = WORKDAY_PAUSE,
+    jitter: float = WORKDAY_JITTER,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[JobRecord]:
+    """Read one Workday career site.
+
+    `search_text` filters on the server. `location_contains` keeps a job only
+    when its location text contains that string (case-insensitive) or says
+    "N Locations", which hides the real places until the detail request.
+    `include(title, location)` is a cheap check made before the detail
+    request, so unwanted jobs cost no extra request. `max_jobs` caps how many
+    jobs are returned. Total requests never exceed `max_requests`.
+    Raises PollerBlocked on HTTP 429 or 403.
+    """
+    tenant, wd, site = _workday_parts(slug)
+    base = f"https://{tenant}.{wd}.myworkdayjobs.com"
+    api = f"{base}/wday/cxs/{tenant}/{site}"
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    requests_made = 0
+
+    def call(method: str, url: str, **kw: Any) -> Any:
+        nonlocal requests_made
+        if requests_made >= max_requests:
+            raise _WorkdayBudget
+        if requests_made:
+            sleep(pause + random.uniform(0, jitter))
+        requests_made += 1
+        try:
+            r = client.request(
+                method, url, timeout=TIMEOUT, headers=headers, follow_redirects=True, **kw
+            )
+        except httpx.RequestError as e:
+            raise PollerError("workday", slug, f"network error: {e}") from e
+        if r.status_code in (429, 403):
+            raise PollerBlocked("workday", slug, f"HTTP {r.status_code}: host is limiting us")
+        if r.status_code == 404:
+            raise PollerError("workday", slug, "career site not found (404)")
+        if r.status_code >= 400:
+            raise PollerError("workday", slug, f"HTTP {r.status_code}: {r.text[:200]}")
+        try:
+            return r.json()
+        except ValueError as e:
+            raise PollerError("workday", slug, f"non-JSON response: {e}") from e
+
+    wanted = (location_contains or "").lower()
+    out: list[JobRecord] = []
+    offset = 0
+    try:
+        while len(out) < max_jobs:
+            body = {
+                "appliedFacets": {},
+                "limit": WORKDAY_PAGE,
+                "offset": offset,
+                "searchText": search_text,
+            }
+            data = call("POST", f"{api}/jobs", json=body)
+            if not isinstance(data, dict) or not isinstance(data.get("jobPostings"), list):
+                raise PollerError("workday", slug, "unexpected response shape (no jobPostings)")
+            postings = data["jobPostings"]
+            for p in postings:
+                path = p.get("externalPath") or ""
+                title = (p.get("title") or "").strip()
+                loc = p.get("locationsText") or ""
+                if not path or not title:
+                    continue
+                multi = bool(re.match(r"^\d+ locations?$", loc.strip(), re.IGNORECASE))
+                if wanted and wanted not in loc.lower() and not multi:
+                    continue
+                if include is not None and not include(title, loc):
+                    continue
+                detail = call("GET", f"{api}{path}")
+                info = detail.get("jobPostingInfo") if isinstance(detail, dict) else None
+                if not isinstance(info, dict):
+                    raise PollerError("workday", slug, "unexpected detail shape")
+                place = info.get("location") or loc
+                country = (info.get("country") or {}).get("descriptor")
+                if wanted and wanted not in f"{place} {country or ''}".lower():
+                    continue
+                url = info.get("externalUrl") or f"{base}/{site}{path}"
+                remote = str(info.get("remoteType") or "").lower() == "remote"
+                out.append(
+                    JobRecord(
+                        ats_type="workday",
+                        source_slug=slug,
+                        company=company,
+                        title=title,
+                        location=place or None,
+                        url=url,
+                        apply_url=url,
+                        jd_text=strip_html(info.get("jobDescription") or ""),
+                        posted_at=info.get("startDate"),
+                        country=country,
+                        remote=remote,
+                        employment_type=_workday_employment(info.get("timeType")),
+                    )
+                )
+                if len(out) >= max_jobs:
+                    break
+            offset += WORKDAY_PAGE
+            total = data.get("total")
+            if len(postings) < WORKDAY_PAGE or (isinstance(total, int) and offset >= total):
+                break
+    except _WorkdayBudget:
+        pass  # request budget spent: return what we have
+    return out
+
+
+def _workday_employment(time_type: str | None) -> str | None:
+    t = (time_type or "").lower()
+    if t.startswith("full"):
+        return "full_time"
+    if t.startswith("part"):
+        return "part_time"
+    return None
 
 
 # ─── dispatch ─────────────────────────────────────────────────────────

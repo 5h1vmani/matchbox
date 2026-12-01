@@ -10,6 +10,7 @@ against a real public job board with no auth header.
 | Ashby | ✅ live | `api.ashbyhq.com/posting-api/job-board/{slug}` | `linear` | 23 |
 | SmartRecruiters | ✅ live | `api.smartrecruiters.com/v1/companies/{slug}/postings` | `Visa` | 20 |
 | Recruitee | ✅ live | `{slug}.recruitee.com/api/offers/` | `bunq` | 34 |
+| Workday | ✅ live (library only) | `{tenant}.wd{N}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs` | `astrazeneca.wd3/Careers` | 3 for one search |
 | Workable | ⏸ deferred | (vendor removed public no-auth API) | — | — |
 
 ## Notes per vendor
@@ -44,6 +45,28 @@ Subdomain-per-company pattern (`<slug>.recruitee.com`). Popular among
 EU-headquartered companies (Dutch, German, Nordic). `bunq` and
 `bridgefund` both worked. Some slugs 302 to the live board (`recruitee`
 itself redirects to a demo); the poller now follows redirects.
+
+### Workday
+
+Most large non-AI companies use Workday. The career site has a public JSON
+endpoint: `POST .../jobs` with `searchText`, `limit` (the server caps it
+at 20) and `offset` returns the job list. The list has no description, so
+each kept job costs one `GET` for the detail. The poller takes a search
+text, a location filter and an `include(title, location)` callback, so
+unwanted jobs cost no detail request.
+
+The slug is `{tenant}.wd{N}/{site}`. `workday_slug_from_url` builds it from a
+careers URL such as `https://astrazeneca.wd3.myworkdayjobs.com/Careers`.
+
+Workday rate-limits fast callers with HTTP 429. `poll_workday` waits 3
+seconds plus up to 1.5 seconds of random jitter between requests, stops
+after 40 requests, and raises `PollerBlocked` at the first 429 or 403. The
+caller must stop that host for the run and must not retry in a loop.
+
+`poll_workday` is a library function. It is not in `POLLERS`, because the
+`ats_source` table does not accept the `workday` type yet and the generic
+runner cannot pass a search text. Add a migration before adding it to the
+dispatch.
 
 ### Workable (deferred)
 

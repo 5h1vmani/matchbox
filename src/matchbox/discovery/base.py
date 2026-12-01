@@ -20,6 +20,7 @@ AtsType = Literal[
     "personio",
     "breezy",
     "jazzhr",
+    "workday",
 ]
 
 
@@ -58,3 +59,8 @@ class PollerError(Exception):
         self.ats_type = ats_type
         self.slug = slug
         self.message = message
+
+
+class PollerBlocked(PollerError):
+    """The host answered 429 or 403. The caller must stop polling that host
+    for this run instead of retrying."""
