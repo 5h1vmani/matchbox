@@ -61,7 +61,7 @@ dev = [
     # Keep this in lockstep with .pre-commit-config.yaml's ruff-pre-commit rev.
     "ruff==0.17.6",
     "httpx>=0.28.1",  # also used by FastAPI TestClient
-    "types-jsonschema>=4.22",
+    "types-jsonschema>=4.26.0.20261006",
 ]
 # Cross-platform PDF rendering without system libraries (Windows-friendly). With
 # this extra: `playwright install chromium`, then MATCHBOX_PDF_BACKEND=chromium.
