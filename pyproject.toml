@@ -32,7 +32,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "jsonschema>=4.26.0",
     "watchfiles>=0.22",
-    "fastembed>=0.8.0",
+    "fastembed>=0.9.1",
     "rank-bm25>=0.2.2",
     "pypdf>=6.13.2",
     # PDF rendering for tailored CVs / cover letters (render_html.py). Lazy-
