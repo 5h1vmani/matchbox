@@ -54,7 +54,7 @@ dev = [
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.0",
-    "mypy>=2.1.0",
+    "mypy>=2.4.1",
     # Pinned exactly: ruff's lint rules AND format output change between
     # versions. CI installs from here, so an unpinned floor let CI drift past
     # the pre-commit-pinned ruff and fail `ruff format --check`/`ruff check`.
