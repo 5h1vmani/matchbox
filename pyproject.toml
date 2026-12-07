@@ -24,7 +24,7 @@ dependencies = [
     "pydantic>=2.13.4",
     "typer>=0.12",
     "rich>=13.7",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "python-dotenv>=1.2.2",
     "jinja2>=3.1.6",
     "fastapi>=0.137.0",
@@ -60,7 +60,7 @@ dev = [
     # the pre-commit-pinned ruff and fail `ruff format --check`/`ruff check`.
     # Keep this in lockstep with .pre-commit-config.yaml's ruff-pre-commit rev.
     "ruff==0.17.6",
-    "httpx>=0.28.1",  # also used by FastAPI TestClient
+    "httpx>=0.29.0",  # also used by FastAPI TestClient
     "types-jsonschema>=4.22",
 ]
 # Cross-platform PDF rendering without system libraries (Windows-friendly). With
